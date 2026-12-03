@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Barre de progression</title>
+<style>
+:root{
+  --fg:#1f1f1f; --muted:#8a8a8a; --track:#ececec; --accent:#6c5ce7; --accent2:#a29bfe;
+  box-sizing:border-box;
+  padding-top:env(safe-area-inset-top,0px); padding-bottom:env(safe-area-inset-bottom,0px);
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){ --fg:#f2f2f2; --muted:#8f8f8f; --track:#2e2e2e; }
+}
+:root[data-theme="dark"]{ --fg:#f2f2f2; --muted:#8f8f8f; --track:#2e2e2e; }
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:transparent}
+body{font-family:Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",Helvetica,Arial,sans-serif;color:var(--fg);display:flex;align-items:center;justify-content:center;padding:16px}
+.w{width:100%;max-width:520px;position:relative}
+.top{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:12px}
+.label{font-size:13px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);font-weight:500}
+.pct{font-size:28px;font-weight:600;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+.pct small{font-size:14px;color:var(--muted);font-weight:500;margin-left:2px}
+.track{height:8px;background:var(--track);border-radius:99px;overflow:hidden}
+.fill{height:100%;width:0;border-radius:99px;background:linear-gradient(90deg,var(--accent2),var(--accent));transition:width 1s cubic-bezier(.22,1,.36,1)}
+.sub{margin-top:10px;font-size:12px;color:var(--muted);min-height:16px}
+.gear{position:absolute;right:-4px;bottom:-6px;opacity:0;transition:opacity .2s;background:none;border:0;color:var(--muted);cursor:pointer;font-size:16px;padding:6px}
+.w:hover .gear{opacity:.8}
+.panel{display:none;margin-top:18px;padding:14px;border:1px solid var(--track);border-radius:12px;font-size:13px;gap:10px;flex-direction:column}
+.panel.open{display:flex}
+.panel label{display:flex;justify-content:space-between;align-items:center;gap:10px;color:var(--muted)}
+.panel input[type=text],.panel input[type=date],.panel select{background:transparent;color:var(--fg);border:1px solid var(--track);border-radius:8px;padding:6px 8px;font:inherit;min-width:0}
+.panel input[type=range]{flex:1;accent-color:var(--accent)}
+.sw{display:flex;gap:8px}
+.sw button{width:22px;height:22px;border-radius:50%;border:2px solid transparent;cursor:pointer;padding:0}
+.sw button.on{border-color:var(--fg)}
+</style>
+</head>
+<body>
+<div class="w" id="w">
+  <div class="top"><span class="label" id="label"></span><span class="pct"><span id="n">0</span><small>%</small></span></div>
+  <div class="track"><div class="fill" id="fill"></div></div>
+  <div class="sub" id="sub"></div>
+  <button class="gear" id="gear" title="Réglages" aria-label="Réglages">⚙</button>
+  <div class="panel" id="panel">
+    <label>Titre <input type="text" id="iLabel" maxlength="30"></label>
+    <label>Mode <select id="iMode"><option value="manual">Manuel</option><option value="dates">Selon des dates</option></select></label>
+    <label id="rManual">Valeur <input type="range" id="iVal" min="0" max="100"></label>
+    <label class="rDates">Début <input type="date" id="iStart"></label>
+    <label class="rDates">Fin <input type="date" id="iEnd"></label>
+    <label>Couleur <span class="sw" id="sw"></span></label>
+  </div>
+</div>
+<script>
+var COLORS=[["#6c5ce7","#a29bfe"],["#0984e3","#74b9ff"],["#00b894","#55efc4"],["#e17055","#fab1a0"],["#2d3436","#636e72"]];
+var D={label:"Progression",mode:"manual",val:65,start:"",end:"",c:0};
+var S=Object.assign({},D);
+try{var raw=localStorage.getItem("pbw");if(raw)S=Object.assign(S,JSON.parse(raw));}catch(e){}
+function save(){try{localStorage.setItem("pbw",JSON.stringify(S));}catch(e){}}
+var $=function(i){return document.getElementById(i)};
+function calc(){
+  if(S.mode==="dates"&&S.start&&S.end){
+    var a=new Date(S.start).getTime(),b=new Date(S.end).getTime(),t=Date.now();
+    if(b>a){var p=Math.round((t-a)/(b-a)*100);var left=Math.ceil((b-t)/864e5);
+      $("sub").textContent=left>0?left+" jour"+(left>1?"s":"")+" restant"+(left>1?"s":""):"Terminé";
+      return Math.max(0,Math.min(100,p));}
+  }
+  $("sub").textContent="";return Math.max(0,Math.min(100,+S.val||0));
+}
+function render(){
+  var p=calc(),c=COLORS[S.c]||COLORS[0];
+  $("label").textContent=S.label;$("n").textContent=p;
+  $("fill").style.width=p+"%";
+  document.documentElement.style.setProperty("--accent",c[0]);
+  document.documentElement.style.setProperty("--accent2",c[1]);
+  var dates=S.mode==="dates";
+  $("rManual").style.display=dates?"none":"flex";
+  Array.prototype.forEach.call(document.querySelectorAll(".rDates"),function(e){e.style.display=dates?"flex":"none"});
+  Array.prototype.forEach.call($("sw").children,function(b,i){b.className=i===S.c?"on":""});
+}
+COLORS.forEach(function(c,i){var b=document.createElement("button");b.style.background="linear-gradient(135deg,"+c[1]+","+c[0]+")";b.onclick=function(){S.c=i;save();render()};$("sw").appendChild(b)});
+$("iLabel").value=S.label;$("iMode").value=S.mode;$("iVal").value=S.val;$("iStart").value=S.start;$("iEnd").value=S.end;
+$("iLabel").oninput=function(){S.label=this.value;save();render()};
+$("iMode").onchange=function(){S.mode=this.value;save();render()};
+$("iVal").oninput=function(){S.val=+this.value;save();render()};
+$("iStart").onchange=function(){S.start=this.value;save();render()};
+$("iEnd").onchange=function(){S.end=this.value;save();render()};
+$("gear").onclick=function(){$("panel").classList.toggle("open")};
+render();
+</script>
+</body>
+</html>
